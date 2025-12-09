@@ -1,0 +1,41 @@
+name: PR Auto Review (AIReviewHub)
+
+on:
+  pull_request:
+    branches: [ main, master ]
+
+jobs:
+  review:
+    runs-on: self-hosted
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install minimal deps (requests)
+        run: pip install requests
+
+      - name: Run review (requires running backend at BACKEND_URL)
+        env:
+          BACKEND_URL: ${{ secrets.AIREVIEWHUB_BACKEND_URL }}
+        run: |
+          if [ -z "$BACKEND_URL" ]; then
+            echo "BACKEND_URL not set; skipping automated review."
+            exit 0
+          fi
+          # Collect changed files in the PR
+          FILES=$(git diff --name-only origin/${{ github.base_ref }} HEAD | tr '\n' ' ')
+          if [ -z "$FILES" ]; then
+            echo "No changed files."
+            exit 0
+          fi
+          echo "Reviewing files: $FILES"
+          python scripts/ci_review.py --base-url "$BACKEND_URL" $FILES
+
+      # Optional: post the output as a PR comment using github-script or gh CLI.
+      # You can capture the output above into a file and post it if desired.
+
